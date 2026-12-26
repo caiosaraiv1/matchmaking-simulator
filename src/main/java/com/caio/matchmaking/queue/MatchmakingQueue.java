@@ -2,6 +2,7 @@ package com.caio.matchmaking.queue;
 
 import com.caio.matchmaking.player.Role;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -32,17 +33,14 @@ public class MatchmakingQueue {
                 .toList();
     }
 
-    public Optional<QueueTicket> anchor() {
+    public List<QueueTicket> anchorCandidates() {
         return queues.values().stream()
-                // Para cada fila `q`, extrai no máximo 1 candidato e achata tudo num único Stream<QueueTicket>.
-                .flatMap(q -> q.stream()
-                        // Ignora tickets que já foram consumidos/alocados.
-                        .filter(t -> !t.isChosen())
-                        // Pega o primeiro disponível dessa fila (Optional<QueueTicket>).
-                        .findFirst()
-                        // Java 9+: converte Optional em Stream de 0 ou 1 elemento (evita ifPresent/filter manual).
-                        .stream())
-                // Compara os candidatos pelo timestamp de entrada na fila e pega o menor (mais antigo).
-                .min(Comparator.comparing(QueueTicket::getQueuedAt));
+                // Achata todas as filas em um único Stream<QueueTicket>.
+                .flatMap(Collection::stream)
+                // Ignora tickets que já foram consumidos/alocados.
+                .filter(t -> !t.isChosen())
+                // Ordena pelo timestamp de entrada na fila (do mais antigo para o mais recente).
+                .sorted(Comparator.comparing(QueueTicket::getQueuedAt))
+                .toList();
     }
 }
