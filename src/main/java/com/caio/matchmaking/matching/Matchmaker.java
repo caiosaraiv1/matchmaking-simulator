@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-public class Matchmaker {
+public class Matchmaker implements Runnable {
     private final MatchmakingQueue matchmakingQueue;
     private final TeamBalancer teamBalancer;
     private final Consumer<Match> onMatch;
@@ -23,11 +23,46 @@ public class Matchmaker {
             Role.DAMAGE, 4,
             Role.SUPPORT, 4
     );
+    private final int IDLE_SLEEP = 100;
 
     public Matchmaker(MatchmakingQueue matchmakingQueue, TeamBalancer teamBalancer, Consumer<Match> onMatch) {
         this.matchmakingQueue = matchmakingQueue;
         this.teamBalancer = teamBalancer;
         this.onMatch = onMatch;
+    }
+
+    public void run() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                if (tryRound()) continue;
+            } catch (RuntimeException e) {
+                System.err.println("Erro na rodada: " + e);
+            }
+
+            try {
+                Thread.sleep(IDLE_SLEEP);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    public boolean tryRound() {
+        Instant now = Instant.now();
+        List<QueueTicket> anchors = matchmakingQueue.anchorCandidates();
+
+        for (QueueTicket anchor : anchors) {
+            if (anchor.tryMarkAsChosen()) {
+                Optional<Match> match = tryBuildMatch(now, anchor);
+                if (match.isPresent()) {
+                    onMatch.accept(match.get());
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public Optional<Match> tryBuildMatch(Instant now, QueueTicket anchor) {
