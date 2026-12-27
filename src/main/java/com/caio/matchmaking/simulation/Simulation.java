@@ -11,6 +11,7 @@ import com.caio.matchmaking.queue.QueueTicket;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -26,10 +27,14 @@ public class Simulation {
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     public static void main(String[] args) throws InterruptedException {
+        InstantSource clock = InstantSource.system();
+
         // 1. Fila com jogadores suficientes para exatamente 100 partidas
         MatchmakingQueue queue = new MatchmakingQueue();
-        List<QueueTicket> tickets = createTickets();
+        List<QueueTicket> tickets = createTickets(clock);
         tickets.forEach(queue::enqueue);
+
+
 
         // 2. Várias threads escrevem aqui, então precisa ser thread-safe
         Queue<Match> matches = new ConcurrentLinkedQueue<>();
@@ -40,7 +45,7 @@ public class Simulation {
         long start = System.nanoTime();
         for (int i = 1; i <= MATCHMAKERS; i++) {
             Thread thread = new Thread(
-                    new Matchmaker(queue, balancer, matches::add), "matchmaker-" + i);
+                    new Matchmaker(queue, balancer, matches::add, clock), "matchmaker-" + i);
             threads.add(thread);
             thread.start();
         }
@@ -68,18 +73,18 @@ public class Simulation {
         check("sobraram na fila", 0, queue.anchorCandidates().size());
     }
 
-    private static List<QueueTicket> createTickets() {
+    private static List<QueueTicket> createTickets(InstantSource clock) {
         List<QueueTicket> tickets = new ArrayList<>();
-        addTickets(tickets, Role.TANK, EXPECTED_MATCHES * 2);
-        addTickets(tickets, Role.DAMAGE, EXPECTED_MATCHES * 4);
-        addTickets(tickets, Role.SUPPORT, EXPECTED_MATCHES * 4);
+        addTickets(tickets, Role.TANK, EXPECTED_MATCHES * 2, clock);
+        addTickets(tickets, Role.DAMAGE, EXPECTED_MATCHES * 4, clock);
+        addTickets(tickets, Role.SUPPORT, EXPECTED_MATCHES * 4, clock);
         return tickets;
     }
 
-    private static void addTickets(List<QueueTicket> tickets, Role role, int amount) {
+    private static void addTickets(List<QueueTicket> tickets, Role role, int amount, InstantSource clock) {
         for (int i = 0; i < amount; i++) {
             Player player = new Player(tickets.size() + 1, SR);
-            tickets.add(new QueueTicket(player, role, Instant.now()));
+            tickets.add(new QueueTicket(player, role, clock.instant()));
         }
     }
 

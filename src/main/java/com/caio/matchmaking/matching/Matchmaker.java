@@ -6,6 +6,7 @@ import com.caio.matchmaking.queue.MatchmakingQueue;
 import com.caio.matchmaking.queue.QueueTicket;
 
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -23,14 +24,17 @@ public class Matchmaker implements Runnable {
             Role.DAMAGE, 4,
             Role.SUPPORT, 4
     );
-    private final int IDLE_SLEEP = 100;
+    private static final int IDLE_SLEEP_MS = 10;
+    private final InstantSource clock;
 
-    public Matchmaker(MatchmakingQueue matchmakingQueue, TeamBalancer teamBalancer, Consumer<Match> onMatch) {
+    public Matchmaker(MatchmakingQueue matchmakingQueue, TeamBalancer teamBalancer, Consumer<Match> onMatch, InstantSource clock) {
         this.matchmakingQueue = matchmakingQueue;
         this.teamBalancer = teamBalancer;
         this.onMatch = onMatch;
+        this.clock = clock;
     }
 
+    @Override
     public void run() {
         while (!Thread.currentThread().isInterrupted()) {
             try {
@@ -40,7 +44,7 @@ public class Matchmaker implements Runnable {
             }
 
             try {
-                Thread.sleep(IDLE_SLEEP);
+                Thread.sleep(IDLE_SLEEP_MS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -49,7 +53,7 @@ public class Matchmaker implements Runnable {
     }
 
     public boolean tryRound() {
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         List<QueueTicket> anchors = matchmakingQueue.anchorCandidates();
 
         for (QueueTicket anchor : anchors) {
